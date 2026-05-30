@@ -18,12 +18,15 @@ class Chat extends Component
     public $selectedUser;
     public $newMessage;
     public $messages;
+    public $authId;
+    public $loginId;
 
     public function mount()
     {
         $this->users = User::whereNot('id', Auth::id())->latest()->get();
         $this->selectedUser = $this->users->first();
         $this->loadMessage();
+        $this->loginId = Auth::id();
     }
 
     public function loadMessage()
@@ -67,5 +70,21 @@ class Chat extends Component
         $this->messages->push($message);
 
         $this->newMessage = '';
+        broadcast(new \App\Events\MessageSent($message))->toOthers();
+    }
+
+    public function getListeners()
+    {
+        return [
+            "echo-private:chat.{$this->loginId},MessageSent" => 'newChatMessageNotification',
+        ];
+    }
+
+    public function newChatMessageNotification($message)
+    {
+        if ($message['sender_id'] == $this->selectedUser->id) {
+            $messageObj = ChatMessage::find($message['id']);
+            $this->messages->push($messageObj);
+        }
     }
 }
